@@ -3,7 +3,7 @@
 <section id="video-header" class="panel video-header"></section>
 <section class="grid two">
   <div class="panel"><h2>播放增长曲线</h2><div id="view-chart" class="chart"></div></div>
-  <div class="panel"><h2>关键指标</h2><div id="snapshot-table"></div></div>
+  <div class="panel"><h2>关键指标</h2><p class="hint metric-definition">节点表示数据是在视频生命周期的哪个时间点采集。鼠标悬停节点可查看说明。播放速度是两次快照间平均每小时新增播放；表现倍数是当前播放量相对该UP主历史基线的倍数。</p><div id="snapshot-table"></div></div>
 </section>
 <section class="panel"><div class="panel-title"><h2>内容分析</h2><button onclick="analyze()">重新分析</button></div><div id="insight"></div></section>
 {% endblock %}
@@ -15,8 +15,8 @@ async function loadVideo(){
   document.querySelector('h1').textContent=v.title;
   document.querySelector('#video-header').innerHTML=`${v.cover_url?`<img src="/api/assets/covers/${v.bvid}" alt="封面" loading="lazy">`:''}<div><p>${escapeHtml(v.description||'暂无简介')}</p>
   <p>${v.tags.map(x=>`<span class="tag">${escapeHtml(x)}</span>`).join('')}</p><a target="_blank" rel="noreferrer" href="${v.source_url}">打开B站原视频 ↗</a></div>`;
-  const chart=echarts.init(document.querySelector('#view-chart')); chart.setOption({tooltip:{trigger:'axis'},xAxis:{type:'category',data:rows.map(x=>x.checkpoint)},yAxis:{type:'value'},series:[{name:'播放量',type:'line',smooth:true,areaStyle:{},data:rows.map(x=>x.views)}]});
-  document.querySelector('#snapshot-table').innerHTML=rows.length?`<table><thead><tr><th>节点</th><th>播放</th><th>速度/h</th><th>倍数</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.checkpoint}${x.delayed?' ⚠':''}</td><td>${formatNumber(x.views)}</td><td>${formatNumber(Math.round(x.view_velocity))}</td><td>${x.baseline_multiple?x.baseline_multiple.toFixed(2):'-'}</td></tr>`).join('')}</tbody></table>`:empty('暂无快照');
+  const chart=echarts.init(document.querySelector('#view-chart')); chart.setOption({tooltip:{trigger:'axis'},xAxis:{type:'category',data:rows.map(x=>checkpointMeta(x.checkpoint).shortLabel)},yAxis:{type:'value'},series:[{name:'播放量',type:'line',smooth:true,areaStyle:{},data:rows.map(x=>x.views)}]});
+  document.querySelector('#snapshot-table').innerHTML=rows.length?`<table><thead><tr><th>采集节点</th><th title="该采集时点的视频累计播放量">累计播放 ⓘ</th><th title="与上一次快照相比，平均每小时新增播放量">播放速度/小时 ⓘ</th><th title="当前播放量除以该UP主历史视频的基线播放量">表现倍数 ⓘ</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${checkpointDisplay(x.checkpoint,x.delayed)}</td><td>${formatNumber(x.views)}</td><td>${formatNumber(Math.round(x.view_velocity))}</td><td>${x.baseline_multiple?x.baseline_multiple.toFixed(2)+'×':'基线不足'}</td></tr>`).join('')}</tbody></table>`:empty('暂无快照');
   const insight=data.insight; document.querySelector('#insight').innerHTML=!insight?empty('尚未分析'):insight.analysis?insightCards(insight.analysis):`<p class="hint">状态：${insight.status} ${escapeHtml(insight.error||'')}</p>`;
 }
 async function analyze(){await api(`/api/videos/${bvid}/analyze`,{method:'POST'});toast('分析任务已加入队列');}

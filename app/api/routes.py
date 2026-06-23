@@ -13,6 +13,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.collectors.bilibili import parse_uid
+from app.config import get_settings
 from app.database import SessionLocal, get_db
 from app.models.entities import (
     Account,
@@ -429,6 +430,33 @@ def trigger_analysis(
 @router.get("/insights/topics")
 def insights_topics(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     return topic_summary(db)
+
+
+@router.get("/insights/status")
+def insights_status(db: Session = Depends(get_db)) -> dict[str, Any]:
+    settings = get_settings()
+    total = db.scalar(select(func.count()).select_from(AIInsight)) or 0
+    success = (
+        db.scalar(select(func.count()).select_from(AIInsight).where(AIInsight.status == "success"))
+        or 0
+    )
+    disabled = (
+        db.scalar(select(func.count()).select_from(AIInsight).where(AIInsight.status == "disabled"))
+        or 0
+    )
+    configured = bool(settings.openai_api_key and settings.openai_model)
+    return {
+        "configured": configured,
+        "model": settings.openai_model if configured else None,
+        "total": total,
+        "success": success,
+        "disabled": disabled,
+        "message": (
+            "AI模型已配置，可以从视频详情发起内容分析。"
+            if configured
+            else "尚未配置OPENAI_API_KEY和OPENAI_MODEL，数据监控正常，但不会生成内容洞察。"
+        ),
+    }
 
 
 @router.get("/insights")

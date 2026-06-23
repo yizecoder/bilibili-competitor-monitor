@@ -1,12 +1,17 @@
 {% extends "base.html" %}
 {% block content %}
+<section id="insight-status" class="panel"></section>
 <section class="grid two"><div class="panel"><h2>选题分布</h2><div id="topic-chart" class="chart"></div></div><div class="panel"><h2>高频关键词</h2><div id="keywords" class="tag-cloud"></div></div></section>
 <section class="panel"><h2>分析记录</h2><div id="insight-list" class="cards"></div></section>
 {% endblock %}
 {% block scripts %}
 <script>
-(async()=>{const [summary,rows]=await Promise.all([api('/api/insights/topics'),api('/api/insights')]);const topics=summary.filter(x=>x.type==='topic'),keywords=summary.filter(x=>x.type==='keyword');
-const chart=echarts.init(document.querySelector('#topic-chart'));chart.setOption({tooltip:{},series:[{type:'pie',radius:['35%','70%'],data:topics.map(x=>({name:x.name,value:x.count}))}]});
+(async()=>{const [status,summary,rows]=await Promise.all([api('/api/insights/status'),api('/api/insights/topics'),api('/api/insights')]);const topics=summary.filter(x=>x.type==='topic'),keywords=summary.filter(x=>x.type==='keyword');
+document.querySelector('#insight-status').innerHTML=status.configured
+  ? `<div class="notice success"><strong>AI内容分析已配置</strong><p>模型：${escapeHtml(status.model)}；成功分析 ${status.success} 条。进入视频详情可发起或重新执行分析。</p></div>`
+  : `<div class="notice warning"><strong>为什么内容灵感库为空？</strong><p>${escapeHtml(status.message)}</p><p>请在项目 <code>.env</code> 中配置 <code>OPENAI_API_KEY</code> 和 <code>OPENAI_MODEL</code>，重启服务后进入视频详情点击“内容分析”。当前已有 ${status.disabled} 次分析因未配置模型而跳过。</p></div>`;
+if(topics.length){const chart=echarts.init(document.querySelector('#topic-chart'));chart.setOption({tooltip:{},series:[{type:'pie',radius:['35%','70%'],data:topics.map(x=>({name:x.name,value:x.count}))}]});}
+else{document.querySelector('#topic-chart').innerHTML=empty('暂无选题数据：完成至少一条AI内容分析后生成');document.querySelector('#topic-chart').classList.add('empty-chart');}
 document.querySelector('#keywords').innerHTML=keywords.length?keywords.map(x=>`<span class="tag" style="font-size:${Math.min(24,12+x.count*2)}px">${escapeHtml(x.name)} ${x.count}</span>`).join(''):empty('完成AI分析后生成关键词');
 document.querySelector('#insight-list').innerHTML=rows.length?rows.map(x=>`<a class="card" href="/video/${x.bvid}"><span class="badge">${x.completeness}</span><strong>${escapeHtml(x.title)}</strong><small>${x.status} · ${formatDate(x.updated_at)}</small></a>`).join(''):empty('暂无分析记录');})().catch(showError);
 </script>

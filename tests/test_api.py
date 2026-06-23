@@ -24,6 +24,15 @@ def test_create_account_validates_url():
         assert response.status_code == 422
 
 
+def test_insights_status_explains_missing_ai_configuration():
+    with TestClient(app) as client:
+        response = client.get("/api/insights/status")
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["configured"] is False
+        assert "OPENAI_API_KEY" in payload["message"]
+
+
 def test_update_account_alias_and_group():
     with SessionLocal() as db:
         account = Account(uid="999001", url="https://space.bilibili.com/999001", name="原名称")

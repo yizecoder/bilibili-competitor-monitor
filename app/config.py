@@ -17,7 +17,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "B站竞品监控"
+    app_name: str = "B站UP主数据监控"
     app_host: str = "127.0.0.1"
     app_port: int = 8787
     database_url: str = f"sqlite:///{(PROJECT_ROOT / 'data' / 'monitor.db').as_posix()}"
