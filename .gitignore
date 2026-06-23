@@ -12,3 +12,5 @@ data/*
 *.sqlite3
 logs/
 backups/
+dist/
+*.egg-info/

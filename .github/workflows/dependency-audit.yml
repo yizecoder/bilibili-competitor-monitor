@@ -1,0 +1,22 @@
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: '23 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v8
+      - name: Audit locked runtime dependencies
+        shell: pwsh
+        run: |
+          $requirements = Join-Path $env:RUNNER_TEMP 'requirements.txt'
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt --output-file $requirements
+          uvx pip-audit -r $requirements

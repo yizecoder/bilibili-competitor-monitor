@@ -9,14 +9,11 @@ from fastapi.templating import Jinja2Templates
 
 from app.api.routes import router
 from app.config import PROJECT_ROOT, get_settings
-from app.database import engine
 from app.jobs.scheduler import start_scheduler, stop_scheduler
-from app.models.entities import Base
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(engine)
     start_scheduler()
     yield
     stop_scheduler()
