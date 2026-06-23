@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="panel"><div class="panel-title"><h2>最近任务</h2><button class="ghost" onclick="loadJobs()">刷新</button></div><div id="jobs-table"></div></section>
+<section class="panel"><div class="panel-title"><h2>最近任务</h2><div class="refresh-meta"><span id="jobs-refresh-meta">尚未刷新</span><button id="jobs-refresh-button" class="ghost" onclick="loadJobs(true)">刷新</button></div></div><p id="jobs-refresh-error" class="refresh-error" hidden></p><div id="jobs-table"><div class="loading-state compact">正在加载任务…</div></div></section>
 {% endblock %}
 {% block scripts %}
 <script>
-async function loadJobs(){const rows=await api('/api/jobs');document.querySelector('#jobs-table').innerHTML=rows.length?`<div class="table-wrap"><table><thead><tr><th>任务</th><th>状态</th><th>信息</th><th>开始</th><th>结束</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.job_type}</td><td><span class="badge ${x.status}">${x.status}</span></td><td>${escapeHtml(x.message||'-')}</td><td>${formatDate(x.started_at)}</td><td>${formatDate(x.finished_at)}</td></tr>`).join('')}</tbody></table></div>`:empty('暂无任务记录');} loadJobs().catch(showError);
+async function loadJobs(manual=false){const button=document.querySelector('#jobs-refresh-button'),error=document.querySelector('#jobs-refresh-error');if(button.disabled)return;if(manual){button.disabled=true;button.textContent='刷新中…';}error.hidden=true;try{const rows=await api('/api/jobs');document.querySelector('#jobs-table').innerHTML=rows.length?`<div class="table-wrap"><table><thead><tr><th>任务</th><th>状态</th><th>信息</th><th>开始（北京时间）</th><th>结束（北京时间）</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.job_type}</td><td><span class="badge ${x.status}">${x.status}</span></td><td>${escapeHtml(x.message||'-')}</td><td>${formatDate(x.started_at)}</td><td>${formatDate(x.finished_at)}</td></tr>`).join('')}</tbody></table></div>`:empty('暂无任务记录');document.querySelector('#jobs-refresh-meta').textContent=`最后刷新：${formatDate(new Date().toISOString())} · ${rows.length}条`;if(manual)toast(`刷新完成，共${rows.length}条任务`);}catch(refreshError){error.textContent=`刷新失败：${refreshError.message||refreshError}`;error.hidden=false;showError(refreshError);}finally{button.disabled=false;button.textContent='刷新';}} loadJobs(false);
 </script>
 {% endblock %}
 

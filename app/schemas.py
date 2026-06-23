@@ -49,6 +49,7 @@ class VideoRead(BaseModel):
     account_name: str | None
     bvid: str
     title: str
+    note: str
     cover_url: str | None
     published_at: datetime
     duration_seconds: int
@@ -59,6 +60,10 @@ class VideoRead(BaseModel):
     baseline_multiple: float | None
     viral_level: str | None
     insight_status: str | None
+
+
+class VideoUpdate(BaseModel):
+    note: str = Field(default="", max_length=1000)
 
 
 class TaskResponse(BaseModel):

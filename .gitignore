@@ -11,3 +11,4 @@ data/*
 *.db
 *.sqlite3
 logs/
+backups/

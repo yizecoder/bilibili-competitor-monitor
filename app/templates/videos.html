@@ -1,21 +1,38 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="panel filters">
-  <input id="keyword" placeholder="搜索标题或简介">
+  <input id="keyword" placeholder="搜索标题、简介或备注">
   <select id="account-filter"><option value="">全部账号</option></select>
   <select id="level-filter"><option value="">全部等级</option><option value="potential">潜力</option><option value="viral">爆款</option><option value="strong">强爆款</option><option value="normal">普通</option></select>
   <button onclick="loadVideos()">筛选</button>
 </section>
 <section class="panel"><div id="videos-table"></div></section>
+<dialog id="note-dialog">
+  <form id="note-form">
+    <h2>编辑视频备注</h2>
+    <input name="bvid" type="hidden">
+    <p id="note-video-title" class="hint"></p>
+    <label>个人备注<textarea name="note" maxlength="1000" placeholder="记录选题判断、可借鉴点、后续动作等"></textarea></label>
+    <div class="field-meta"><span>备注仅保存在本地，不参与AI分析和爆款计算</span><span id="note-count">0/1000</span></div>
+    <div class="dialog-actions"><button type="button" class="ghost" onclick="closeVideoNote()">取消</button><button type="submit">保存备注</button></div>
+  </form>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script>
+let videoRows = new Map();
 async function loadVideos() {
   const query = new URLSearchParams(); const keyword=document.querySelector('#keyword').value;
   const account=document.querySelector('#account-filter').value, level=document.querySelector('#level-filter').value;
   if(keyword) query.set('keyword',keyword); if(account) query.set('account_id',account); if(level) query.set('viral_level',level);
-  document.querySelector('#videos-table').innerHTML = videoTable(await api('/api/videos?'+query));
+  const rows=await api('/api/videos?'+query); videoRows=new Map(rows.map(v=>[v.bvid,v]));
+  document.querySelector('#videos-table').innerHTML = videoTable(rows,{showNotes:true});
 }
+function openVideoNote(bvid){const video=videoRows.get(bvid),form=document.querySelector('#note-form');form.elements.bvid.value=bvid;form.elements.note.value=video.note||'';document.querySelector('#note-video-title').textContent=video.title;updateNoteCount();document.querySelector('#note-dialog').showModal();}
+function closeVideoNote(){document.querySelector('#note-dialog').close();}
+function updateNoteCount(){const value=document.querySelector('#note-form').elements.note.value;document.querySelector('#note-count').textContent=`${value.length}/1000`;}
+document.querySelector('#note-form').elements.note.addEventListener('input',updateNoteCount);
+document.querySelector('#note-form').addEventListener('submit',async(event)=>{event.preventDefault();const form=event.target,bvid=form.elements.bvid.value;try{await api(`/api/videos/${bvid}`,{method:'PATCH',body:JSON.stringify({note:form.elements.note.value})});closeVideoNote();toast('备注已保存');await loadVideos();}catch(error){showError(error);}});
 (async()=>{const accounts=await api('/api/accounts'); document.querySelector('#account-filter').innerHTML += accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.alias||a.name||a.uid)}</option>`).join(''); await loadVideos();})().catch(showError);
 </script>
 {% endblock %}

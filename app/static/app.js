@@ -1,5 +1,7 @@
 async function api(url, options = {}) {
-  const response = await fetch(url, {headers:{'Content-Type':'application/json',...(options.headers||{})}, ...options});
+  const requestOptions = {...options, headers:{'Content-Type':'application/json',...(options.headers||{})}};
+  if ((requestOptions.method || 'GET').toUpperCase() === 'GET') requestOptions.cache = 'no-store';
+  const response = await fetch(url, requestOptions);
   if (!response.ok) {
     let message = `请求失败 ${response.status}`;
     try { const body = await response.json(); message = body.detail || message; } catch (_) {}
@@ -10,7 +12,12 @@ async function api(url, options = {}) {
 }
 function escapeHtml(value) { const div=document.createElement('div'); div.textContent=value??''; return div.innerHTML; }
 function formatNumber(value) { return new Intl.NumberFormat('zh-CN',{notation:Number(value)>=10000?'compact':'standard',maximumFractionDigits:1}).format(value||0); }
-function formatDate(value) { return value ? new Date(value).toLocaleString('zh-CN',{hour12:false}) : '-'; }
+function formatDate(value) {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleString('zh-CN',{hour12:false,timeZone:window.APP_TIMEZONE||'Asia/Shanghai'});
+}
 function empty(text) { return `<div class="empty">${escapeHtml(text)}</div>`; }
 function levelName(level) { return ({potential:'潜力',viral:'爆款',strong:'强爆款',normal:'普通'})[level]||level||'-'; }
 function checkpointMeta(code) {
@@ -36,10 +43,20 @@ function checkpointDisplay(code, delayed) {
 }
 function toast(text) { const el=document.querySelector('#toast'); el.textContent=text; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),2500); }
 function showError(error) { console.error(error); toast(error.message||String(error)); }
-function videoTable(rows) { return rows.length ? `<div class="table-wrap"><table><thead><tr><th>视频</th><th>账号</th><th>发布时间</th><th>播放</th><th>互动</th><th>表现</th></tr></thead><tbody>${rows.map(v=>`<tr>
-  <td><a href="/video/${v.bvid}"><strong>${escapeHtml(v.title)}</strong></a><small>${v.bvid}</small></td><td>${escapeHtml(v.account_name||'-')}</td>
-  <td>${formatDate(v.published_at)}</td><td>${formatNumber(v.views)}</td><td>赞 ${formatNumber(v.likes)} · 藏 ${formatNumber(v.favorites)}</td>
-  <td><span class="badge ${v.viral_level||''}">${levelName(v.viral_level)}</span>${v.baseline_multiple?` ${v.baseline_multiple.toFixed(2)}×`:''}</td></tr>`).join('')}</tbody></table></div>` : empty('没有符合条件的视频'); }
+function noteSummary(note) {
+  const normalized=(note||'').replace(/\s+/g,' ').trim();
+  return normalized.length>40?normalized.slice(0,40)+'…':normalized;
+}
+function videoTable(rows, options={}) {
+  if (!rows.length) return empty('没有符合条件的视频');
+  const noteHeader=options.showNotes?'<th>个人备注</th>':'';
+  return `<div class="table-wrap"><table><thead><tr><th>视频</th><th>账号</th><th>发布时间（北京时间）</th><th>播放</th><th>互动</th><th>表现</th>${noteHeader}</tr></thead><tbody>${rows.map(v=>{
+    const noteCell=options.showNotes?`<td><button class="note-button" onclick="openVideoNote('${v.bvid}')">${escapeHtml(noteSummary(v.note)||'添加备注')}</button></td>`:'';
+    return `<tr><td><a href="/video/${v.bvid}"><strong>${escapeHtml(v.title)}</strong></a><small>${v.bvid}</small></td><td>${escapeHtml(v.account_name||'-')}</td>
+    <td>${formatDate(v.published_at)}</td><td>${formatNumber(v.views)}</td><td>赞 ${formatNumber(v.likes)} · 藏 ${formatNumber(v.favorites)}</td>
+    <td><span class="badge ${v.viral_level||''}">${levelName(v.viral_level)}</span>${v.baseline_multiple?` ${v.baseline_multiple.toFixed(2)}×`:''}</td>${noteCell}</tr>`;
+  }).join('')}</tbody></table></div>`;
+}
 function insightCards(data) { const list=(v)=>Array.isArray(v)?v.map(x=>`<li>${escapeHtml(x)}</li>`).join(''):''; return `<div class="insight-grid">
   <div><h3>选题</h3><p>${escapeHtml(data.topic_category||'-')}</p><p>${(data.keywords||[]).map(x=>`<span class="tag">${escapeHtml(x)}</span>`).join('')}</p></div>
   <div><h3>目标受众</h3><p>${escapeHtml(data.target_audience||'-')}</p></div><div><h3>标题结构</h3><p>${escapeHtml(data.title_pattern||'-')}</p></div>

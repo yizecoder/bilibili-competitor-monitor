@@ -24,7 +24,7 @@ from app.models.entities import (
     Video,
     VideoMetricSnapshot,
 )
-from app.schemas import AccountCreate, AccountUpdate, TaskResponse
+from app.schemas import AccountCreate, AccountUpdate, TaskResponse, VideoUpdate
 from app.services.ai_analysis import analyze_video, topic_summary
 from app.services.metrics import engagement_rate, view_velocity
 from app.services.monitor import backfill_account, collect_video_assets, poll_account
@@ -321,7 +321,13 @@ def list_videos(
     if account_id:
         query = query.where(Video.account_id == account_id)
     if keyword:
-        query = query.where(or_(Video.title.contains(keyword), Video.description.contains(keyword)))
+        query = query.where(
+            or_(
+                Video.title.contains(keyword),
+                Video.description.contains(keyword),
+                Video.note.contains(keyword),
+            )
+        )
     videos = db.scalars(query).all()
     result = []
     for video in videos:
@@ -340,6 +346,7 @@ def list_videos(
                 "account_name": video.account.alias or video.account.name or video.account.uid,
                 "bvid": video.bvid,
                 "title": video.title,
+                "note": video.note or "",
                 "cover_url": video.cover_url,
                 "published_at": video.published_at,
                 "duration_seconds": video.duration_seconds,
@@ -354,6 +361,20 @@ def list_videos(
             }
         )
     return result
+
+
+@router.patch("/videos/{bvid}")
+def update_video(
+    bvid: str,
+    payload: VideoUpdate,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    video = db.scalar(select(Video).where(Video.bvid == bvid))
+    if not video:
+        raise HTTPException(status_code=404, detail="视频不存在")
+    video.note = payload.note.strip()
+    db.commit()
+    return {"bvid": video.bvid, "note": video.note}
 
 
 @router.get("/videos/{bvid}/timeline")
@@ -395,6 +416,7 @@ def video_timeline(bvid: str, db: Session = Depends(get_db)) -> dict[str, Any]:
             "id": video.id,
             "bvid": video.bvid,
             "title": video.title,
+            "note": video.note or "",
             "description": video.description,
             "cover_url": video.cover_url,
             "published_at": video.published_at,

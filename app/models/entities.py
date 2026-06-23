@@ -14,10 +14,40 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.types import TypeDecorator
 
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+class UTCDateTime(TypeDecorator[datetime]):
+    """跨数据库UTC时间类型。
+
+    SQLite不保存时区，因此写入时存UTC无时区值，读取时恢复UTC；
+    支持时区的数据库则保留UTC时区信息。
+    """
+
+    impl = DateTime
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect):
+        return dialect.type_descriptor(DateTime(timezone=dialect.name != "sqlite"))
+
+    def process_bind_param(self, value: datetime | None, dialect) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        value = value.astimezone(UTC)
+        return value.replace(tzinfo=None) if dialect.name == "sqlite" else value
+
+    def process_result_value(self, value: datetime | None, _dialect) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
 
 
 class Base(DeclarativeBase):
@@ -42,12 +72,10 @@ class Account(Base):
     threshold_potential: Mapped[float] = mapped_column(Float, default=1.5)
     threshold_viral: Mapped[float] = mapped_column(Float, default=2.0)
     threshold_strong: Mapped[float] = mapped_column(Float, default=5.0)
-    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     last_error: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, onupdate=utcnow
-    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
 
     videos: Mapped[list[Video]] = relationship(back_populates="account", cascade="all, delete")
     metric_snapshots: Mapped[list[AccountMetricSnapshot]] = relationship(
@@ -65,7 +93,7 @@ class AccountMetricSnapshot(Base):
     likes: Mapped[int] = mapped_column(Integer, default=0)
     views: Mapped[int] = mapped_column(Integer, default=0)
     video_count: Mapped[int] = mapped_column(Integer, default=0)
-    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    collected_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     raw_json: Mapped[str | None] = mapped_column(Text)
 
     account: Mapped[Account] = relationship(back_populates="metric_snapshots")
@@ -84,13 +112,14 @@ class Video(Base):
     title: Mapped[str] = mapped_column(String(512))
     description: Mapped[str | None] = mapped_column(Text)
     cover_url: Mapped[str | None] = mapped_column(Text)
-    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    published_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
     duration_seconds: Mapped[int] = mapped_column(Integer, default=0)
     category: Mapped[str | None] = mapped_column(String(128))
     tags_json: Mapped[str] = mapped_column(Text, default="[]")
     state: Mapped[str] = mapped_column(String(32), default="active")
-    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    last_collected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    discovered_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    last_collected_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
     account: Mapped[Account] = relationship(back_populates="videos")
     snapshots: Mapped[list[VideoMetricSnapshot]] = relationship(
@@ -118,8 +147,8 @@ class VideoMetricSnapshot(Base):
     replies: Mapped[int] = mapped_column(Integer, default=0)
     danmaku: Mapped[int] = mapped_column(Integer, default=0)
     shares: Mapped[int] = mapped_column(Integer, default=0)
-    scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    scheduled_for: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    collected_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     delayed: Mapped[bool] = mapped_column(Boolean, default=False)
     baseline_multiple: Mapped[float | None] = mapped_column(Float)
     baseline_quality: Mapped[str | None] = mapped_column(String(32))
@@ -142,7 +171,7 @@ class Subtitle(Base):
     language: Mapped[str] = mapped_column(String(32), default="unknown")
     source_url: Mapped[str | None] = mapped_column(Text)
     content: Mapped[str] = mapped_column(Text)
-    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    collected_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
     video: Mapped[Video] = relationship(back_populates="subtitles")
     __table_args__ = (UniqueConstraint("video_id", "language", name="uq_video_subtitle_lang"),)
@@ -157,8 +186,8 @@ class Comment(Base):
     author_name: Mapped[str | None] = mapped_column(String(128))
     message: Mapped[str] = mapped_column(Text)
     likes: Mapped[int] = mapped_column(Integer, default=0)
-    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    collected_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
     video: Mapped[Video] = relationship(back_populates="comments")
 
@@ -173,10 +202,8 @@ class AIInsight(Base):
     model: Mapped[str | None] = mapped_column(String(128))
     analysis_json: Mapped[str | None] = mapped_column(Text)
     error: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, onupdate=utcnow
-    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
 
     video: Mapped[Video] = relationship(back_populates="insight")
 
@@ -190,7 +217,7 @@ class Alert(Base):
     title: Mapped[str] = mapped_column(String(256))
     message: Mapped[str] = mapped_column(Text)
     read: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
     __table_args__ = (UniqueConstraint("video_id", "level", name="uq_video_alert_level"),)
 
@@ -204,5 +231,5 @@ class JobRun(Base):
     video_id: Mapped[int | None] = mapped_column(ForeignKey("videos.id", ondelete="SET NULL"))
     status: Mapped[str] = mapped_column(String(32), index=True)
     message: Mapped[str | None] = mapped_column(Text)
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())

@@ -1,0 +1,7 @@
+.note-button{display:block;width:180px;max-width:24vw;overflow:hidden;text-overflow:ellipsis;text-align:left;white-space:nowrap;background:#fff;color:var(--text);border-color:var(--border)}
+.note-button:hover{background:#f3f8fb}
+textarea{font:inherit;border:1px solid #ccd3dc;border-radius:7px;padding:10px 12px;resize:vertical;width:100%;min-height:150px}
+.field-meta{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:-8px}
+.refresh-meta{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px}
+.refresh-error{color:var(--danger);margin:10px 0 0}
+@media(max-width:960px){.note-button{width:150px;max-width:none}}
