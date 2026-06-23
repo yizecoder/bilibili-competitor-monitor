@@ -1,0 +1,13 @@
+.env
+cookies.txt
+*_cookies.txt
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+data/*
+!data/.gitkeep
+*.db
+*.sqlite3
+logs/

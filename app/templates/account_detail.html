@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<section id="account-summary" class="metrics"></section>
+<section class="panel"><div id="account-chart" class="chart"></div></section>
+<section class="panel"><h2>近期视频</h2><div id="account-videos"></div></section>
+{% endblock %}
+{% block scripts %}
+<script>
+const accountId = {{ account_id }};
+(async () => {
+  const [account, timeline, videos] = await Promise.all([
+    api(`/api/accounts/${accountId}`), api(`/api/accounts/${accountId}/timeline`), api(`/api/videos?account_id=${accountId}&limit=100`)
+  ]);
+  document.querySelector('h1').textContent = account.alias || account.name || account.uid;
+  document.querySelector('#account-summary').innerHTML = [
+    ['粉丝',account.metrics.followers],['累计播放',account.metrics.views],['累计获赞',account.metrics.likes],['本地视频',account.video_count_local]
+  ].map(x=>`<div class="metric"><span>${x[0]}</span><strong>${formatNumber(x[1])}</strong></div>`).join('');
+  const chart = echarts.init(document.querySelector('#account-chart'));
+  chart.setOption({tooltip:{trigger:'axis'},legend:{data:['粉丝','播放']},xAxis:{type:'category',data:timeline.map(x=>formatDate(x.collected_at))},
+    yAxis:[{type:'value'},{type:'value'}],series:[{name:'粉丝',type:'line',smooth:true,data:timeline.map(x=>x.followers)},
+    {name:'播放',type:'line',smooth:true,yAxisIndex:1,data:timeline.map(x=>x.views)}]});
+  document.querySelector('#account-videos').innerHTML = videoTable(videos);
+})().catch(showError);
+</script>
+{% endblock %}
+

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<section id="metric-cards" class="metrics"></section>
+<section class="grid two">
+  <div class="panel"><h2>最新投稿</h2><div id="latest-videos" class="list"></div></div>
+  <div class="panel"><h2>待关注提醒</h2><div id="alerts" class="list"></div></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const data = await api('/api/overview');
+  const labels = {accounts:'监控账号', videos:'收录视频', unread_alerts:'未读提醒', failed_jobs:'失败任务'};
+  document.querySelector('#metric-cards').innerHTML = Object.entries(data.counts).map(([k,v]) =>
+    `<div class="metric"><span>${labels[k]}</span><strong>${formatNumber(v)}</strong></div>`).join('');
+  document.querySelector('#latest-videos').innerHTML = data.latest_videos.length ? data.latest_videos.map(v => `
+    <a class="list-item" href="/video/${v.bvid}"><div><strong>${escapeHtml(v.title)}</strong>
+    <small>${escapeHtml(v.account)} · ${formatDate(v.published_at)}</small></div><span>查看</span></a>`).join('') : empty('尚未采集视频');
+  document.querySelector('#alerts').innerHTML = data.alerts.length ? data.alerts.map(a => `
+    <div class="list-item"><div><span class="badge ${a.level}">${levelName(a.level)}</span>
+    <strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.message)}</small></div></div>`).join('') : empty('暂无提醒');
+})().catch(showError);
+</script>
+{% endblock %}
+

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">B站竞品监控</div>
+    <nav>
+      <a class="{{ 'active' if page == 'overview' else '' }}" href="/">总览</a>
+      <a class="{{ 'active' if page == 'accounts' else '' }}" href="/accounts">监控账号</a>
+      <a class="{{ 'active' if page == 'videos' else '' }}" href="/videos">视频追踪</a>
+      <a class="{{ 'active' if page == 'insights' else '' }}" href="/insights">内容灵感库</a>
+      <a class="{{ 'active' if page == 'jobs' else '' }}" href="/jobs">系统状态</a>
+    </nav>
+    <div class="sidebar-note">本地私有部署 · v0.1</div>
+  </aside>
+  <main>
+    <header><h1>{{ title }}</h1><span id="health" class="status">检查服务中</span></header>
+    {% block content %}{% endblock %}
+  </main>
+  <div id="toast"></div>
+  <script src="/static/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
+

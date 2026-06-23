@@ -1,0 +1,1 @@
+"""Bilibili competitor monitor application."""

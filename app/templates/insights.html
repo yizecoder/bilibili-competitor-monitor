@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="grid two"><div class="panel"><h2>选题分布</h2><div id="topic-chart" class="chart"></div></div><div class="panel"><h2>高频关键词</h2><div id="keywords" class="tag-cloud"></div></div></section>
+<section class="panel"><h2>分析记录</h2><div id="insight-list" class="cards"></div></section>
+{% endblock %}
+{% block scripts %}
+<script>
+(async()=>{const [summary,rows]=await Promise.all([api('/api/insights/topics'),api('/api/insights')]);const topics=summary.filter(x=>x.type==='topic'),keywords=summary.filter(x=>x.type==='keyword');
+const chart=echarts.init(document.querySelector('#topic-chart'));chart.setOption({tooltip:{},series:[{type:'pie',radius:['35%','70%'],data:topics.map(x=>({name:x.name,value:x.count}))}]});
+document.querySelector('#keywords').innerHTML=keywords.length?keywords.map(x=>`<span class="tag" style="font-size:${Math.min(24,12+x.count*2)}px">${escapeHtml(x.name)} ${x.count}</span>`).join(''):empty('完成AI分析后生成关键词');
+document.querySelector('#insight-list').innerHTML=rows.length?rows.map(x=>`<a class="card" href="/video/${x.bvid}"><span class="badge">${x.completeness}</span><strong>${escapeHtml(x.title)}</strong><small>${x.status} · ${formatDate(x.updated_at)}</small></a>`).join(''):empty('暂无分析记录');})().catch(showError);
+</script>
+{% endblock %}
+

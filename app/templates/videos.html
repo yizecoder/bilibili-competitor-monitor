@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel filters">
+  <input id="keyword" placeholder="搜索标题或简介">
+  <select id="account-filter"><option value="">全部账号</option></select>
+  <select id="level-filter"><option value="">全部等级</option><option value="potential">潜力</option><option value="viral">爆款</option><option value="strong">强爆款</option><option value="normal">普通</option></select>
+  <button onclick="loadVideos()">筛选</button>
+</section>
+<section class="panel"><div id="videos-table"></div></section>
+{% endblock %}
+{% block scripts %}
+<script>
+async function loadVideos() {
+  const query = new URLSearchParams(); const keyword=document.querySelector('#keyword').value;
+  const account=document.querySelector('#account-filter').value, level=document.querySelector('#level-filter').value;
+  if(keyword) query.set('keyword',keyword); if(account) query.set('account_id',account); if(level) query.set('viral_level',level);
+  document.querySelector('#videos-table').innerHTML = videoTable(await api('/api/videos?'+query));
+}
+(async()=>{const accounts=await api('/api/accounts'); document.querySelector('#account-filter').innerHTML += accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.alias||a.name||a.uid)}</option>`).join(''); await loadVideos();})().catch(showError);
+</script>
+{% endblock %}
+

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <h2>新增监控账号</h2>
+  <form id="account-form" class="form-grid">
+    <label>UID或主页链接<input name="uid_or_url" required placeholder="https://space.bilibili.com/3706955719772347"></label>
+    <label>别名<input name="alias" placeholder="可选"></label>
+    <label>分组<input name="group_name" placeholder="例如：AI内容"></label>
+    <label>回溯数量<input name="backfill_limit" type="number" min="1" max="500" value="100"></label>
+    <button type="submit">添加并开始回溯</button>
+  </form>
+  <p class="hint">添加后在后台采集，进度可前往“系统状态”查看。</p>
+</section>
+<section class="panel"><h2>账号列表</h2><div id="accounts-table"></div></section>
+<dialog id="edit-dialog">
+  <form id="edit-form">
+    <h2>编辑账号</h2>
+    <input name="account_id" type="hidden">
+    <label>账号名称<input name="account_name" disabled></label>
+    <label>别名<input name="alias" maxlength="128" placeholder="留空则显示B站账号名称"></label>
+    <label>分组<input name="group_name" maxlength="64" placeholder="例如：AI内容"></label>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" onclick="closeEdit()">取消</button>
+      <button type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script>
+let accountRows = new Map();
+async function loadAccounts() {
+  const rows = await api('/api/accounts');
+  accountRows = new Map(rows.map(account => [account.id, account]));
+  document.querySelector('#accounts-table').innerHTML = rows.length ? `<div class="table-wrap"><table><thead><tr>
+    <th>账号</th><th>分组</th><th>粉丝</th><th>视频</th><th>检查状态</th><th>操作</th></tr></thead><tbody>${rows.map(a => `<tr>
+    <td><a href="/account/${a.id}"><strong>${escapeHtml(a.alias || a.name || a.uid)}</strong></a><small>${a.alias && a.name ? `${escapeHtml(a.name)} · ` : ''}UID ${a.uid}</small></td>
+    <td>${escapeHtml(a.group_name || '-')}</td><td>${formatNumber(a.metrics.followers)}</td><td>${formatNumber(a.metrics.video_count)}</td>
+    <td>${a.last_error ? `<span class="error">${escapeHtml(a.last_error)}</span>` : formatDate(a.last_checked_at)}</td>
+    <td><button class="ghost" onclick="openEdit(${a.id})">编辑</button><button class="ghost" onclick="poll(${a.id})">立即检查</button><button class="danger" onclick="removeAccount(${a.id})">删除</button></td>
+  </tr>`).join('')}</tbody></table></div>` : empty('还没有监控账号');
+}
+document.querySelector('#account-form').addEventListener('submit', async (event) => {
+  event.preventDefault(); const form = new FormData(event.target);
+  try { await api('/api/accounts', {method:'POST', body:JSON.stringify({
+    uid_or_url:form.get('uid_or_url'), alias:form.get('alias')||null, group_name:form.get('group_name')||null,
+    backfill_limit:Number(form.get('backfill_limit')), poll_interval_minutes:30, tags:[]
+  })}); toast('账号已添加，正在后台回溯'); event.target.reset(); await loadAccounts(); } catch(e) { showError(e); }
+});
+async function poll(id) { await api(`/api/accounts/${id}/poll`, {method:'POST'}); toast('检查任务已加入队列'); }
+async function removeAccount(id) { if(!confirm('删除账号及全部历史数据？')) return; await api(`/api/accounts/${id}`, {method:'DELETE'}); await loadAccounts(); }
+function openEdit(id) {
+  const account = accountRows.get(id), form = document.querySelector('#edit-form');
+  form.elements.account_id.value = account.id;
+  form.elements.account_name.value = `${account.name || '未获取名称'}（UID ${account.uid}）`;
+  form.elements.alias.value = account.alias || '';
+  form.elements.group_name.value = account.group_name || '';
+  document.querySelector('#edit-dialog').showModal();
+}
+function closeEdit() { document.querySelector('#edit-dialog').close(); }
+document.querySelector('#edit-form').addEventListener('submit', async (event) => {
+  event.preventDefault(); const form = event.target, id = Number(form.elements.account_id.value);
+  try {
+    await api(`/api/accounts/${id}`, {method:'PATCH', body:JSON.stringify({
+      alias: form.elements.alias.value.trim() || null,
+      group_name: form.elements.group_name.value.trim() || null
+    })});
+    closeEdit(); toast('账号信息已更新'); await loadAccounts();
+  } catch(error) { showError(error); }
+});
+loadAccounts().catch(showError);
+</script>
+{% endblock %}
