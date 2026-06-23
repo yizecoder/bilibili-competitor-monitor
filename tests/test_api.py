@@ -13,6 +13,12 @@ def test_health_and_pages_render():
         assert health.json()["status"] == "ok"
         assert client.get("/").status_code == 200
         assert client.get("/accounts").status_code == 200
+        detail = client.get("/video/BV-CACHE-TEST")
+        assert detail.status_code == 200
+        assert "/static/app.js?v=" in detail.text
+        css = client.get("/static/style.css")
+        assert css.status_code == 200
+        assert ".chart{height:330px;min-height:330px}" in css.text
 
 
 def test_create_account_validates_url():

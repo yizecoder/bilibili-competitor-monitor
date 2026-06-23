@@ -2,8 +2,8 @@
 {% block content %}
 <section id="video-header" class="panel video-header"></section>
 <section class="grid two">
-  <div class="panel"><h2>播放增长曲线</h2><div id="view-chart" class="chart"></div></div>
-  <div class="panel"><h2>关键指标</h2><p class="hint metric-definition">节点表示数据是在视频生命周期的哪个时间点采集。鼠标悬停节点可查看说明。播放速度是两次快照间平均每小时新增播放；表现倍数是当前播放量相对该UP主历史基线的倍数。</p><div id="snapshot-table"></div></div>
+  <div class="panel"><h2>播放增长曲线</h2><div id="view-chart" class="chart"><div class="loading-state">正在加载增长曲线…</div></div></div>
+  <div class="panel"><h2>关键指标</h2><p class="hint metric-definition">节点表示数据是在视频生命周期的哪个时间点采集。鼠标悬停节点可查看说明。播放速度是两次快照间平均每小时新增播放；表现倍数是当前播放量相对该UP主历史基线的倍数。</p><div id="snapshot-table"><div class="loading-state compact">正在加载关键指标…</div></div></div>
 </section>
 <section class="panel"><div class="panel-title"><h2>内容分析</h2><button onclick="analyze()">重新分析</button></div><div id="insight"></div></section>
 {% endblock %}

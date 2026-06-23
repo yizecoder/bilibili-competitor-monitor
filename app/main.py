@@ -25,8 +25,15 @@ async def lifespan(_app: FastAPI):
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
 app.include_router(router)
-app.mount("/static", StaticFiles(directory=PROJECT_ROOT / "app" / "static"), name="static")
+static_dir = PROJECT_ROOT / "app" / "static"
+app.mount("/static", StaticFiles(directory=static_dir), name="static")
 templates = Jinja2Templates(directory=PROJECT_ROOT / "app" / "templates")
+
+
+def asset_version() -> str:
+    """按静态文件修改时间生成版本，避免模板与旧JS/CSS缓存不一致。"""
+    files = [static_dir / "app.js", static_dir / "style.css"]
+    return str(max(int(path.stat().st_mtime_ns) for path in files if path.exists()))
 
 
 def render(
@@ -43,6 +50,7 @@ def render(
             "title": title,
             "page": page,
             "app_name": settings.app_name,
+            "asset_version": asset_version(),
             **extra_context,
         },
     )
