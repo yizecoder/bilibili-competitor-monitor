@@ -5,6 +5,8 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
+from sqlalchemy.engine import make_url
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -41,7 +43,7 @@ def test_fresh_database_migrates_from_original_schema_to_head(tmp_path):
 
 
 def test_existing_test_database_is_at_head():
-    database = PROJECT_ROOT / "data" / "test.db"
+    database = Path(make_url(os.environ["DATABASE_URL"]).database)
     assert "note" in column_names(database, "videos")
     with closing(sqlite3.connect(database)) as connection:
         revision = connection.execute("SELECT version_num FROM alembic_version").fetchone()
